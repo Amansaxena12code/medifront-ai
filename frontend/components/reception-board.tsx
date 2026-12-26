@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ExpressionCamera from './expression-camera'
 import VoiceInput from './voice-input'
 import { BellRing, Volume2 } from 'lucide-react'
 import { arrive, handleTicket, receptionBoard, type ReceptionBoard, type Ticket } from '@/lib/api/fastapi'
@@ -11,7 +12,7 @@ const urgent = (t: Ticket) => t.kind === 'help' || t.kind === 'review'
 const message = (e: unknown) => e instanceof Error ? e.message : 'Request failed. Please contact staff.'
 const field = 'rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 min-w-0'
 
-export default function Reception({role}: {role: UserRole}) {
+export default function Reception({role, camera = false}: {role: UserRole; camera?: boolean}) {
   const patient = role === 'patient'
   const [data, setData] = useState<ReceptionBoard>({tickets: [], bookings: []})
   const [location, setLocation] = useState('')
@@ -87,6 +88,7 @@ export default function Reception({role}: {role: UserRole}) {
           </button>
         </div>
       </div>
+      {camera && <ExpressionCamera />}
       <h3 className="font-semibold">Today’s OPD bookings · India time</h3>
       {data.bookings.map(b => <button key={b.id} className="button button-primary mr-2" disabled={busy}
         onClick={() => submit(() => arrive('opd', place, '', b.id), 'Checked in. No registration queue required.')}>

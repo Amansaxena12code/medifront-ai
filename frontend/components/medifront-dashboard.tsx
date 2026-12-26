@@ -266,7 +266,7 @@ export default function MediFrontDashboard({
     <a href="/account" className="button button-outline">My account &amp; role</a>
   </div>}
   {role && (role !== "patient" || ["Dashboard", "Patient Check-In", "Queue Management", "Alerts", "AI Receptionist", "Appointments"].includes(activeView)) && (
-    <Reception key={role} role={role} />
+    <Reception key={role} role={role} camera={activeView === "AI Receptionist"} />
   )}
   {["Patient Check-In", "Queue Management", "Alerts"].includes(activeView) ? (
     <button className="button button-outline" onClick={() => nav("Dashboard")}>Back to dashboard</button>

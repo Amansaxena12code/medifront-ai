@@ -36,6 +36,8 @@ def main():
     next_cli = ROOT / "frontend/node_modules/next/dist/bin/next"
     if not node or not next_cli.is_file():
         sys.exit("Install Node.js and run pnpm install inside frontend.")
+    if not listening(3000):
+        subprocess.run([node, "prepare-camera.mjs"], cwd=ROOT / "frontend", check=True)
     servers = [
         (8000, "backend", [sys.executable, "-m", "uvicorn", "app.main:app",
                            "--host", HOST, "--port", "8000"],
