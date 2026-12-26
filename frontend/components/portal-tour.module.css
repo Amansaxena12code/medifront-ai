@@ -1,0 +1,22 @@
+.trigger,.dialog button { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer; border:0; background:transparent; color:inherit; padding:9px; border-radius:10px; }
+.trigger { color:#086556; background:#ddf7ef; white-space:nowrap; }
+.dialog { margin:auto; width:min(440px,94vw); max-height:92dvh; overflow:auto; padding:0; border:0; border-radius:22px; color:#102e48; background:white; box-shadow:0 20px 80px #00132644; }
+.dialog::backdrop { background:#071d34a8; backdrop-filter:blur(3px); }
+.banner { background:linear-gradient(120deg,#123968,#076d80); padding:12px 23px 28px; color:white; }
+.head,.path,.controls { display:flex; align-items:center; justify-content:space-between; }
+.head { font-size:11px; letter-spacing:1.4px; text-transform:uppercase; font-weight:bold; }
+.path { margin:18px 6px 0; background:linear-gradient(#ffffff52,#ffffff52) center / 100% 2px no-repeat; }
+.path span { display:grid; place-items:center; width:40px; height:40px; background:#155477; border-radius:50%; border:1px solid #85c4cf; }
+.path span[data-current=true] { background:#baf8e4; color:#075747; box-shadow:0 0 0 6px #baf8e431; transform:scale(1.12); }
+.content { padding:26px; }
+.content small,.dialog .link { color:#006d61; font-weight:700; font-size:13px; }
+.content h2 { margin:8px 0; font-size:24px; font-weight:750; line-height:1.25; }
+.content p { color:#435a70; font-size:15px; line-height:1.55; min-height:94px; }
+.dialog .link { padding-left:0; text-align:left; }
+.controls { border-top:1px solid #dae5eb; margin-top:18px; padding-top:16px; gap:6px; }
+.controls button:first-child { margin-right:auto; padding-left:0; }
+.controls button:disabled { opacity:.38; cursor:default; }
+.dialog .next { background:#1266ce; color:white; padding:11px 17px; }
+.dialog button:hover:not(:disabled) { text-decoration:underline; }
+@media(max-width:900px){ .trigger span { display:none; } .content { padding:20px; } }
+@media(max-width:380px){ .path span { width:32px; height:32px; } .dialog .next { padding:10px; } }
