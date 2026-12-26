@@ -23,6 +23,7 @@ class HospitalTools(unittest.TestCase):
         client = TestClient(service["app"])
         for query, expected in [("dawai kahan milegi", "pharmacy"), ("blood test", "lab"),
                                 ("token", "walkin"), ("urgent help", "help"),
+                                ("opd booking", "opd"), ("booking ho gayi", "arrival"),
                                 ("book appointment", "opd"), ("check in", "arrival")]:
             ids = client.post("/search", json={"question":query}).json()["ids"]
             self.assertEqual(ids[0], expected)

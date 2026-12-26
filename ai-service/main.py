@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="MediFront directory search")
 EXAMPLES = {
-    "opd": ["book appointment doctor", "opd booking kaise kare", "doctor appointment cancel", "appointments schedule"],
+    "opd": ["book appointment doctor", "opd booking kaise kare", "doctor appointment cancel", "opd booking appointments schedule"],
     "arrival": ["check in today", "opd checkin", "booking ho gayi", "already booked arrival"],
     "walkin": ["walk in token", "counter kaha hai", "line queue number", "bina booking token"],
     "pharmacy": ["medicine pharmacy", "dawai kahan milegi", "chemist medicines", "dava ki dukaan"],
