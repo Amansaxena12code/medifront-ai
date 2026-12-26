@@ -157,6 +157,8 @@ async def create_appointment(
             appointment_date=request.appointment_date,
             appointment_time=request.appointment_time,
             reason=request.reason,
+            age_years=request.age_years,
+            gender=request.gender,
             status=AppointmentStatus.SCHEDULED.value,
         )
         session.add(appointment)
@@ -195,7 +197,7 @@ async def update_appointment_status(
         raise AppointmentNotFound
 
     current = await get_appointment(session, appointment_id, role, user_id)
-    if cancellation and current.status not in {
+    if current.status not in {
         AppointmentStatus.SCHEDULED,
         AppointmentStatus.CONFIRMED,
     }:
@@ -205,6 +207,8 @@ async def update_appointment_status(
         filters = [
             AppointmentModel.id == appointment_id,
             AppointmentModel.status == current.status.value,
+            AppointmentModel.called_at.is_(None),
+            AppointmentModel.rejection_reason.is_(None),
             *_authorization_filters(role, user_id),
         ]
         result = await session.execute(

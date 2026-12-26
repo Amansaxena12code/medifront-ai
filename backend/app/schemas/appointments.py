@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AppointmentStatus(str, Enum):
@@ -22,7 +22,9 @@ class AppointmentCreate(BaseModel):
     doctor_id: UUID
     appointment_date: date
     appointment_time: time
-    reason: str | None = None
+    reason: str | None = Field(default=None, max_length=1500)
+    age_years: int | None = Field(default=None, ge=0, le=125)
+    gender: str | None = Field(default=None, max_length=40)
 
     @field_validator("appointment_time")
     @classmethod

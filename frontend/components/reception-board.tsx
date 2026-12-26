@@ -68,6 +68,27 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
     }
   }
 
+  const sound = useRef<AudioContext | null>(null)
+  const [audible, setAudible] = useState(false)
+  const previous = useRef(new Set<number>())
+  function chime() {
+    const ctx = sound.current
+    if (!ctx || ctx.state !== 'running') return
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.frequency.value = 780
+    gain.gain.setValueAtTime(0.08, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55)
+    tone.connect(gain).connect(ctx.destination)
+    tone.start()
+    tone.stop(ctx.currentTime + 0.55)
+  }
+  useEffect(() => () => { void sound.current?.close(); sound.current = null }, [])
+  useEffect(() => {
+    const current = data.tickets.filter(urgent).map(t=>t.id)
+    if (!patient && audible && current.some(id=>!previous.current.has(id))) chime()
+    previous.current = new Set(current)
+  }, [data, patient, audible])
   const alerts = data.tickets.filter(urgent)
   const place = location.trim() || 'Location not provided'
   return <section className="panel mb-5 space-y-4 p-5" aria-label="Live reception">
@@ -103,6 +124,15 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
       {!data.bookings.length && !offline && <p className="text-sm">No additional bookings available to check in today.</p>}
       {!camera && <button className="button button-outline" disabled={busy || !!alerts.length} onClick={() => submit(() => arrive('walkin', place), 'See your assigned counter below.')}>Walk-in · get a counter</button>}
     </> : <>
+      <button className="button button-outline" aria-pressed={audible} onClick={async ()=>{
+        if (audible) { setAudible(false); return }
+        try {
+          sound.current ??= new AudioContext()
+          await sound.current.resume()
+          chime()
+          setAudible(true)
+        } catch { setError('Audio unavailable. Monitor the alerts list.') }
+      }}><Volume2 size={16}/>{audible ? 'Mute urgent alerts' : 'Enable urgent sound'}</button>
       <p role="status" className="font-semibold text-red-700">{alerts.length} open urgent requests · updates every 6 seconds</p>
       <div className="flex flex-wrap gap-3">{['A','B','C'].map(c => <span className="rounded-lg bg-blue-50 px-3 py-2 text-blue-950" key={c}>
         Counter {c} · {data.tickets.filter(t => t.counter === c).length} active
@@ -124,12 +154,13 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
       {!patient && !t.acknowledged && <button disabled={busy} className="button button-primary" onClick={() => submit(() => handleTicket(t.id,'claim'), 'Acknowledged.')}>Acknowledge</button>}
       {!patient && !t.acknowledged && t.kind === 'walkin' &&
         <button className="button button-outline ml-2" disabled={busy} onClick={() => submit(() => handleTicket(t.id,'rebalance'), 'Counter updated.')}>Move to quieter counter</button>}
+      {t.mine && t.kind === 'opd' && <p>Manage this visit in Appointments.</p>}
       {t.mine && <div className="flex flex-wrap gap-2">
         <input aria-label="Confirmed room" className={field} maxLength={60} placeholder="Confirmed room / directions" value={rooms[t.id] || ''} onChange={e => setRooms({...rooms,[t.id]:e.target.value})} />
         <button disabled={busy || !rooms[t.id]?.trim()} className="button button-primary" onClick={() => submit(() => handleTicket(t.id,'direct',rooms[t.id]), 'Directions sent.')}>Send directions</button>
-        <button disabled={busy} className="button button-outline" onClick={() => {
+        {t.kind !== 'opd' && <button disabled={busy} className="button button-outline" onClick={() => {
           if (window.confirm('Has staff attended this person? Closing removes their ticket and directions.')) void submit(() => handleTicket(t.id,'close'), 'Closed.')
-        }}>Mark attended</button>
+        }}>Mark attended</button>}
       </div>}
     </article>)}
   </section>

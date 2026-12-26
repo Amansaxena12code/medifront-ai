@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import VisitBoard from './visit-board'
 import { CalendarDays, CheckCircle, CheckCircle2, Filter, LoaderCircle, Stethoscope, XCircle } from 'lucide-react'
 
 import {
@@ -51,12 +52,15 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
   const [customDoctorId, setCustomDoctorId] = useState(false)
   const [appointmentDate, setAppointmentDate] = useState('')
   const [appointmentTime, setAppointmentTime] = useState('')
+  const [revision,setRevision] = useState(0)
+  const [age,setAge] = useState('')
+  const [gender,setGender] = useState('')
   const [reason, setReason] = useState('')
 
   const isStaff = role === 'receptionist' || role === 'admin'
 
   const refreshAppointments = useCallback(async () => {
-    if (!role) return
+    if (!role || role === 'doctor' || role === 'patient') return
     setIsLoading(true)
     try {
       const items = await getAppointments()
@@ -103,6 +107,8 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
       appointment_date: appointmentDate,
       appointment_time: appointmentTime,
       reason: reason.trim() || null,
+      age_years: age ? Number(age) : null,
+      gender: gender.trim() || null,
     }
 
     try {
@@ -111,6 +117,9 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
       setAppointmentDate('')
       setAppointmentTime('')
       setReason('')
+      setAge('')
+      setGender('')
+      setRevision(n=>n+1)
       await refreshAppointments()
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -175,17 +184,12 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
 
   return (
     <section className="panel appointments-panel">
+      {isStaff && <>
       <div className="panel-heading">
         <div>
           <h2>{heading}</h2>
           <p>
-            {role === 'doctor'
-              ? 'Appointments assigned to your doctor profile.'
-              : role === 'patient'
-                ? 'Your scheduled, confirmed, and previous appointments.'
-                : isStaff
-                  ? 'Manage hospital scheduling, check-ins, confirmations, and cancellations.'
-                  : 'Live appointment activity.'}
+            Manage confirmations, cancellations and appointment status.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -235,11 +239,7 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
         </div>
       ) : filteredAppointments.length === 0 ? (
         <p className="appointment-state">
-          {role === 'doctor'
-            ? 'No appointments are assigned to you yet.'
-            : isStaff
-              ? 'No appointments match the current view.'
-              : 'No appointments found.'}
+          No appointments match the current view.
         </p>
       ) : (
         <div className="table-wrap">
@@ -247,7 +247,7 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
             <thead>
               <tr>
                 <th>Date &amp; time</th>
-                <th>{role === 'doctor' ? 'Patient ID' : 'Doctor ID'}</th>
+                <th>Doctor ID</th>
                 {isStaff && <th>Patient ID</th>}
                 <th>Reason</th>
                 <th>Status</th>
@@ -260,7 +260,7 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
                 return (
                   <tr key={appointment.id}>
                     <td>{appointment.appointment_date} {appointment.appointment_time.slice(0, 5)}</td>
-                    <td>{role === 'doctor' ? appointment.patient_id : appointment.doctor_id}</td>
+                    <td>{appointment.doctor_id}</td>
                     {isStaff && <td>{appointment.patient_id}</td>}
                     <td>{appointment.reason || '—'}</td>
                     <td>
@@ -270,19 +270,6 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                        {/* Patient can cancel scheduled/confirmed */}
-                        {role === 'patient' && ['scheduled', 'confirmed'].includes(appointment.status) && (
-                          <button
-                            className="button button-danger"
-                            type="button"
-                            onClick={() => void handleCancellation(appointment)}
-                            disabled={busyAppointment !== null}
-                          >
-                            {isBusy ? <LoaderCircle size={13} className="appointment-spinner" /> : <XCircle size={13} />}
-                            Cancel
-                          </button>
-                        )}
-
                         {/* Staff actions: Confirm, Complete, Cancel */}
                         {isStaff && appointment.status === 'scheduled' && (
                           <>
@@ -332,7 +319,7 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
                           </>
                         )}
 
-                        {(!['scheduled', 'confirmed'].includes(appointment.status) || (role === 'doctor')) && (
+                        {(!['scheduled', 'confirmed'].includes(appointment.status)) && (
                           <span style={{ color: '#9aa8b4', fontSize: '10px' }}>—</span>
                         )}
                       </div>
@@ -345,6 +332,12 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
         </div>
       )}
 
+      </>}
+      {(role === 'doctor' || role === 'patient') && <>
+        <VisitBoard doctor={role === 'doctor'} revision={revision}/>
+        {success && <p role="status" className="appointment-feedback success">{success}</p>}
+        {error && <p role="alert" className="appointment-feedback error">{error}</p>}
+      </>}
       {role === 'patient' && (
         <form className="appointment-form" onSubmit={handleBooking}>
           <div className="appointment-form-heading">
@@ -436,10 +429,17 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
               onChange={(event) => setAppointmentTime(event.target.value)}
             />
           </label>
+          <label>Age in years (optional)
+            <input type="number" min="0" max="125" value={age} onChange={event=>setAge(event.target.value)}/>
+          </label>
+          <label>Gender (optional)
+            <input maxLength={40} value={gender} onChange={event=>setGender(event.target.value)}/>
+          </label>
           <label className="appointment-reason">
             <span>Reason <em>(optional)</em></span>
             <textarea
               rows={2}
+              maxLength={1500}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Briefly describe the reason for your visit"

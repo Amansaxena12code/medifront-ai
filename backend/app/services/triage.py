@@ -47,7 +47,7 @@ async def _call_gemini(request: TriageRequest) -> TriageResponse:
         resp = await client.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
             json=payload,
-            params={"key": api_key},
+            headers={"x-goog-api-key": api_key},
         )
         resp.raise_for_status()
 

@@ -149,6 +149,11 @@ async def update(ticket_id: int, body: Update, user: Staff, db: DB):
         "close": "closed_at=now()",
     }[body.action]
     owner = "claimed_by IS NULL" if body.action == "claim" else "claimed_by=:uid"
+    if body.action == "close":
+        owner += " AND appointment_id IS NULL"
+    if body.action == "direct":
+        owner += """ AND NOT EXISTS (SELECT 1 FROM appointments a
+            WHERE a.id=reception_tickets.appointment_id AND a.called_at IS NOT NULL)"""
     row = await db.scalar(text(f"""UPDATE reception_tickets SET {change}
         WHERE id=:id AND closed_at IS NULL AND {owner} RETURNING id"""),
         {"uid": user.id, "room": room, "id": ticket_id})

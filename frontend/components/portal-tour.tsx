@@ -139,7 +139,7 @@ export default function PortalTour({role, userId, navigate, onOpenChange}: {
         <div aria-live="polite" aria-atomic="true">
           <small>Step {step+1} of {route.length} · {role} tour</small>
           <h2 id="tour-title">{appointments ? "Review appointments" : title}</h2>
-          <p>{appointments ? role === "doctor" ? "Review your assigned appointments and planned consultation times." : "Review bookings and update appointment status as patients arrive and complete their visits." : body}</p>
+          <p>{appointments ? role === "doctor" ? "Accept bookings, call checked-in patients and save consultation notes." : "Review bookings and update appointment status as patients arrive and complete their visits." : body}</p>
           <button className={styles.link} onClick={() => { close(); navigate(target) }}>
             <Icon size={16}/> Open {target} <ArrowRight size={15}/>
           </button>

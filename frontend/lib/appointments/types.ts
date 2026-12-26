@@ -12,6 +12,8 @@ export type Appointment = {
 }
 
 export type AppointmentCreateInput = {
+  age_years?: number | null
+  gender?: string | null
   doctor_id: string
   appointment_date: string
   appointment_time: string
