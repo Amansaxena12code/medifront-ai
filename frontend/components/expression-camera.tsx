@@ -17,6 +17,7 @@ export default function ExpressionCamera({onPresence, onStop}: {onPresence: () =
   useEffect(() => { closed.current = onStop }, [onStop])
   const presence = useRef(onPresence)
   useEffect(() => { presence.current = onPresence }, [onPresence])
+  const [box, setBox] = useState<React.CSSProperties | null>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [enabled, setEnabled] = useState(false)
   const [error, setError] = useState('')
@@ -53,9 +54,21 @@ export default function ExpressionCamera({onPresence, onStop}: {onPresence: () =
           const faces = result.faceBlendshapes
           if (faces.length !== 1) {
             consecutive = 0
-            setStatus(faces.length ? 'Only one person should be in view' : 'Centre your face in the frame')
+            setBox(null)
+            setStatus(faces.length ? 'Only one person should be in view' : 'Looking for a face anywhere in view')
             setScores([])
           } else {
+            const points = result.faceLandmarks[0]
+            if (points?.length) {
+              const xs = points.map(p => p.x)
+              const ys = points.map(p => p.y)
+              const left = Math.max(0, Math.min(...xs) - 0.025)
+              const right = Math.min(1, Math.max(...xs) + 0.025)
+              const top = Math.max(0, Math.min(...ys) - 0.035)
+              const bottom = Math.min(1, Math.max(...ys) + 0.035)
+              setBox({left: (1-right)*100+'%', top: top*100+'%',
+                width: (right-left)*100+'%', height: (bottom-top)*100+'%'})
+            }
             consecutive++
             if (!greeted && consecutive >= 4) {
               greeted = true
@@ -68,14 +81,15 @@ export default function ExpressionCamera({onPresence, onStop}: {onPresence: () =
             setStatus('One person in view')
           }
         }
-        timer = setTimeout(tick, 150)
+        timer = setTimeout(tick, 85)
       } catch (e) { fail(e) }
     }
     async function start() {
       setStatus('Waiting for permission…')
       setScores([])
+      setBox(null)
       const media = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false,
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }, audio: false,
       })
       if (cancelled) { media.getTracks().forEach(t => t.stop()); return }
       stream = media
@@ -89,7 +103,7 @@ export default function ExpressionCamera({onPresence, onStop}: {onPresence: () =
       if (cancelled) return
       const detector = await FaceLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: '/face-runtime/face_landmarker.task', delegate: 'CPU' },
-        runningMode: 'VIDEO', numFaces: 2, outputFaceBlendshapes: true,
+        runningMode: 'VIDEO', numFaces: 2, minFaceDetectionConfidence: 0.45, minTrackingConfidence: 0.45, outputFaceBlendshapes: true,
       })
       if (cancelled) { detector.close(); return }
       model = detector
@@ -124,7 +138,10 @@ export default function ExpressionCamera({onPresence, onStop}: {onPresence: () =
       </button>
     </div>
     {enabled && <div className="mt-4 grid items-center gap-5 md:grid-cols-2">
-      <video ref={video} muted playsInline autoPlay aria-label="Local camera preview" className="aspect-video w-full rounded-xl bg-slate-900 object-contain" style={{transform:'scaleX(-1)'}}/>
+      <div className="relative overflow-hidden rounded-xl">
+        <video ref={video} muted playsInline autoPlay aria-label="Local camera preview" className="block h-auto w-full" style={{transform:'scaleX(-1)'}}/>
+        {box && <div aria-hidden="true" data-face-box className="pointer-events-none absolute rounded-2xl border-2 border-teal-300 transition-all duration-100" style={box}/>}
+      </div>
       <div className="space-y-2">
         <p role="status" className="text-sm font-semibold text-blue-900">{status}</p>
         {scores.length > 0 && measures.map(([label], i) => <div key={label}>

@@ -92,7 +92,7 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
         onLocation={setLocation} note={note} onNote={setNote} busy={busy} status={status} error={error}
         onHelp={message => submit(() => arrive('help', place, message), 'Request recorded. Check staff acknowledgement below.')}
         onWalkIn={() => submit(() => arrive('walkin', place), 'Your counter is shown below.')} />}
-      <h3 className="font-semibold">Today’s OPD bookings · India time</h3>
+      <h3 id="today-bookings" className="scroll-mt-24 font-semibold">Today’s OPD bookings · India time</h3>
       {data.bookings.map(b => <button key={b.id} className="button button-primary mr-2" disabled={busy}
         onClick={() => submit(() => arrive('opd', place, '', b.id), 'Checked in. No registration queue required.')}>
         Check in · {b.doctor || 'OPD'} · {b.time.slice(0,5)}

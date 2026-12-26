@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BellRing, Volume2 } from 'lucide-react'
 import { postTriage, type Ticket } from '@/lib/api/fastapi'
 import ExpressionCamera from './expression-camera'
+import VoiceCommands from './voice-commands'
 import VoiceInput from './voice-input'
 
 type Props = {
@@ -35,6 +36,7 @@ function speak(text: string) {
 export default function GuidedReception({
   tickets, offline, location, onLocation, note, onNote, busy, status, error, onHelp, onWalkIn,
 }: Props) {
+  const [commands, setCommands] = useState(false)
   const [voice, setVoice] = useState(true)
   const [present, setPresent] = useState(false)
   const [hint, setHint] = useState('')
@@ -154,6 +156,24 @@ export default function GuidedReception({
         if (!e.target.checked) window.speechSynthesis?.cancel()
       }}/> Hindi greeting and spoken directions
     </label>
+    <VoiceCommands onActive={setCommands}
+      token={() => {
+        if (walk || alert || urgent || busy || offline || checking) return false
+        setPresent(true)
+        onWalkIn()
+        return true
+      }}
+      help={() => {
+        if (busy || alert) return false
+        version.current++
+        setChecking(false)
+        setFeedback('')
+        onHelp('')
+        setPresent(true)
+        if (voice) speak(urgentWarning)
+        return true
+      }}
+    />
     <ExpressionCamera onStop={() => { setPresent(false); window.speechSynthesis?.cancel() }} onPresence={() => {
       setPresent(true)
       if (voice) speak(greeting)
@@ -171,7 +191,7 @@ export default function GuidedReception({
       <label className="block text-sm">Your message · review before sharing
         <textarea className={field} value={note} rows={2} maxLength={300} placeholder="Speak Hindi or type here" onChange={e => change(e.target.value)} />
       </label>
-      <VoiceInput onText={transcript} onError={setMicError}/>
+      {!commands && <VoiceInput onText={transcript} onError={setMicError}/>}
       {hint && <p role="status">{hint}</p>}
       {micError && <p role="alert">{micError}</p>}
       <label className="block text-sm"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)}/> Include this message in my urgent request to staff</label>
