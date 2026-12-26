@@ -20,8 +20,8 @@ async def triage(
     """Run Gemini triage and return the parsed response."""
     try:
         return await _call_gemini(payload)
-    except Exception as exc:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
+            detail="AI guidance is unavailable. Please contact staff directly.",
+        ) from None

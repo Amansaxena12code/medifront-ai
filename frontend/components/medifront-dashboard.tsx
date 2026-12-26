@@ -207,7 +207,7 @@ function KioskView({ onNavigate, role }: { role?: UserRole; onNavigate: (view: V
     ["Talk to AI Assistant", MessageCircle, "AI Receptionist"],
 
   ]
-  return <div className="kiosk-shell"><div className="kiosk-top"><div className="brand-mark large"><Hospital size={22} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>{role ? roleDetails[role].title : "Guest"} · Kiosk</small></div><div className="kiosk-tools"><button className="button button-outline" onClick={() => onNavigate("Settings")}><Languages size={16} /> English <ChevronDown size={14} /></button><button className="icon-button" aria-label="Close kiosk" onClick={() => onNavigate("Dashboard")}><X size={18} /></button></div></div><div className="kiosk-content"><div className="kiosk-welcome"><p className="eyebrow">MediCare City Hospital</p><h1>Welcome to MediFront AI</h1><p>How can we help you today?</p></div>{role === "patient" && <Reception role={role} />}<div className="kiosk-actions">{actions.map(([label, Icon, target]) => <button key={label} className="kiosk-action" onClick={() => onNavigate(target)}><Icon size={30} /><span>{label}</span><ArrowRight size={18} /></button>)}</div><div className="kiosk-footer"><span><AccessibilityIcon /> Accessibility options</span><span><ShieldCheck size={15} /> Your information is private and secure</span></div></div></div>
+  return <div className="kiosk-shell"><div className="kiosk-top"><div className="brand-mark large"><Hospital size={22} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>{role ? roleDetails[role].title : "Guest"} · Kiosk</small></div><div className="kiosk-tools"><button className="button button-outline" onClick={() => onNavigate("Settings")}><Languages size={16} /> English <ChevronDown size={14} /></button><button className="icon-button" aria-label="Close kiosk" onClick={() => onNavigate("Dashboard")}><X size={18} /></button></div></div><div className="kiosk-content"><div className="kiosk-welcome"><p className="eyebrow">MediCare City Hospital</p><h1>Welcome to MediFront AI</h1><p>How can we help you today?</p></div>{role === "patient" && <Reception role={role} camera />}<div className="kiosk-actions">{actions.map(([label, Icon, target]) => <button key={label} className="kiosk-action" onClick={() => onNavigate(target)}><Icon size={30} /><span>{label}</span><ArrowRight size={18} /></button>)}</div><div className="kiosk-footer"><span><AccessibilityIcon /> Accessibility options</span><span><ShieldCheck size={15} /> Your information is private and secure</span></div></div></div>
 }
 
 function AccessibilityIcon() { return <span className="accessibility-icon">A</span> }
@@ -272,6 +272,8 @@ export default function MediFrontDashboard({
     <button className="button button-outline" onClick={() => nav("Dashboard")}>Back to dashboard</button>
   ) : activeView === "Dashboard" ? (
     <DashboardView onNavigate={nav} role={role} />
+  ) : activeView === "AI Receptionist" && role === "patient" ? (
+    <button className="button button-outline" onClick={() => nav("Dashboard")}>Back to Dashboard</button>
   ) : activeView === "AI Receptionist" ? (
     <>
       <PageHeader
@@ -286,7 +288,7 @@ export default function MediFrontDashboard({
       <p className="page-subtitle">
         Conversational clinical triage and patient routing powered by Google Gemini. Enter patient symptoms for immediate priority classification.
       </p>
-      <AiTriagePanel patient={role === "patient"} onNavigate={nav} fullPage={true} />
+      <AiTriagePanel patient={false} onNavigate={nav} fullPage={true} />
     </>
   ) : activeView === "Vision Monitor" ? (
     <>

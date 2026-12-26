@@ -12,7 +12,11 @@ const measures = [
   ['Smile movement', 'mouthSmileLeft', 'mouthSmileRight'],
 ]
 
-export default function ExpressionCamera() {
+export default function ExpressionCamera({onPresence, onStop}: {onPresence: () => void; onStop: () => void}) {
+  const closed = useRef(onStop)
+  useEffect(() => { closed.current = onStop }, [onStop])
+  const presence = useRef(onPresence)
+  useEffect(() => { presence.current = onPresence }, [onPresence])
   const video = useRef<HTMLVideoElement>(null)
   const [enabled, setEnabled] = useState(false)
   const [error, setError] = useState('')
@@ -27,6 +31,8 @@ export default function ExpressionCamera() {
     let model: FaceLandmarker | undefined
     let timer: ReturnType<typeof setTimeout>
     let last = -1
+    let consecutive = 0
+    let greeted = false
     const stop = () => setEnabled(false)
     const visibility = () => { if (document.hidden) stop() }
     const fail = (reason: unknown) => {
@@ -46,14 +52,20 @@ export default function ExpressionCamera() {
           const result = model.detectForVideo(preview, performance.now())
           const faces = result.faceBlendshapes
           if (faces.length !== 1) {
+            consecutive = 0
             setStatus(faces.length ? 'Only one person should be in view' : 'Centre your face in the frame')
             setScores([])
           } else {
+            consecutive++
+            if (!greeted && consecutive >= 4) {
+              greeted = true
+              presence.current()
+            }
             const values = new Map(faces[0].categories.map(c => [c.categoryName, c.score]))
             setScores(measures.map(([, ...keys]) => Math.round(
               keys.reduce((total, key) => total + (values.get(key) ?? 0), 0) * 100 / keys.length
             )))
-            setStatus('Tracking facial movements')
+            setStatus('One person in view')
           }
         }
         timer = setTimeout(tick, 150)
@@ -88,6 +100,7 @@ export default function ExpressionCamera() {
     void start().catch(fail)
     return () => {
       cancelled = true
+      closed.current()
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('pagehide', stop)
@@ -101,8 +114,8 @@ export default function ExpressionCamera() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         <ScanFace className="text-blue-700" size={26}/>
-        <div><h3 className="font-bold">Expression camera</h3>
-          <p className="text-sm text-slate-600">Optional · Face movements stay on this device</p>
+        <div><h3 className="font-bold">Camera welcome</h3>
+          <p className="text-sm text-slate-600">Start for a Hindi greeting when one face is in view. No audio recording by the camera.</p>
         </div>
       </div>
       <button type="button" className={enabled ? 'button button-outline' : 'button button-primary'}
@@ -121,6 +134,6 @@ export default function ExpressionCamera() {
       </div>
     </div>}
     {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
-    <p className="mt-3 text-sm text-slate-700">Movement scores do not measure pain or urgency. No video is saved or sent. Use the urgent help button above to contact staff.</p>
+    <p className="mt-3 text-sm text-slate-700">Video stays on this device. Face movements do not determine pain or urgency.</p>
   </section>
 }

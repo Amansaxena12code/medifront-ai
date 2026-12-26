@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import ExpressionCamera from './expression-camera'
+import GuidedReception from './guided-reception'
 import VoiceInput from './voice-input'
 import { BellRing, Volume2 } from 'lucide-react'
 import { arrive, handleTicket, receptionBoard, type ReceptionBoard, type Ticket } from '@/lib/api/fastapi'
@@ -69,7 +69,7 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
   const place = location.trim() || 'Location not provided'
   return <section className="panel mb-5 space-y-4 p-5" aria-label="Live reception">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-bold">{patient ? 'Check in or request help' : 'Live reception desk'}</h2>
+      <h2 className="text-lg font-bold">{patient ? (camera ? 'AI Receptionist' : 'Check in or request help') : 'Live reception desk'}</h2>
       <button className="button button-outline" onClick={refresh}>Refresh</button>
     </div>
     {patient && data.staff_configured === false && (
@@ -79,23 +79,26 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
       <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-950">
         <strong>Need urgent help? Tell nearby hospital staff immediately.</strong>
         <p className="mb-3 text-sm">Do not wait for a screen reply. This demo does not call emergency services.</p>
-        <div className="flex flex-wrap gap-2">
+        {!camera && <div className="flex flex-wrap gap-2">
           <input className={field} aria-label="Current location" placeholder="Where are you? e.g. Gate 2" value={location} maxLength={80} onChange={e => setLocation(e.target.value)} />
           <input className={field + ' flex-1'} aria-label="Message for staff" placeholder="Optional message for staff" value={note} maxLength={300} onChange={e => setNote(e.target.value)} />
           <VoiceInput onText={setNote} onError={setError} />
           <button className="button button-danger" disabled={busy} onClick={() => submit(() => arrive('help', place, note), 'Request recorded. Check below for staff acknowledgement.')}>
             <BellRing size={16}/>{alerts.length ? 'Update urgent request' : 'Request urgent help'}
           </button>
-        </div>
+        </div>}
       </div>
-      {camera && <ExpressionCamera />}
+      {camera && <GuidedReception tickets={data.tickets} offline={!!offline} location={location}
+        onLocation={setLocation} note={note} onNote={setNote} busy={busy} status={status} error={error}
+        onHelp={message => submit(() => arrive('help', place, message), 'Request recorded. Check staff acknowledgement below.')}
+        onWalkIn={() => submit(() => arrive('walkin', place), 'Your counter is shown below.')} />}
       <h3 className="font-semibold">Today’s OPD bookings · India time</h3>
       {data.bookings.map(b => <button key={b.id} className="button button-primary mr-2" disabled={busy}
         onClick={() => submit(() => arrive('opd', place, '', b.id), 'Checked in. No registration queue required.')}>
         Check in · {b.doctor || 'OPD'} · {b.time.slice(0,5)}
       </button>)}
       {!data.bookings.length && !offline && <p className="text-sm">No additional bookings available to check in today.</p>}
-      <button className="button button-outline" disabled={busy || !!alerts.length} onClick={() => submit(() => arrive('walkin', place), 'See your assigned counter below.')}>Walk-in · get a counter</button>
+      {!camera && <button className="button button-outline" disabled={busy || !!alerts.length} onClick={() => submit(() => arrive('walkin', place), 'See your assigned counter below.')}>Walk-in · get a counter</button>}
     </> : <>
       <p role="status" className="font-semibold text-red-700">{alerts.length} open urgent requests · updates every 6 seconds</p>
       <div className="flex flex-wrap gap-3">{['A','B','C'].map(c => <span className="rounded-lg bg-blue-50 px-3 py-2 text-blue-950" key={c}>
@@ -103,8 +106,8 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
       </span>)}</div>
     </>}
     {busy && <p role="status">Sending…</p>}
-    {status && <p role="status">{status}</p>}
-    {(offline || error) && <p role="alert" className="text-red-700">{error} {offline}</p>}
+    {!camera && status && <p role="status">{status}</p>}
+    {(offline || (!camera && error)) && <p role="alert" className="text-red-700">{error} {offline}</p>}
     {!patient && !data.tickets.length && !offline && <p>No open tickets.</p>}
     {data.tickets.map(t => <article key={t.id} className={'space-y-2 rounded-xl border p-4 ' + (urgent(t) ? 'border-red-300 bg-red-50 text-red-950' : 'border-slate-200')}>
       <strong>#{t.id} · {labels[t.kind]} {t.counter && '· Counter ' + t.counter}</strong>

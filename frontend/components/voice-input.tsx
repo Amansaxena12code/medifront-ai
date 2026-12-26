@@ -21,6 +21,7 @@ export default function VoiceInput({onText, onError}: {onText: (text: string) =>
     const Speech = browser.SpeechRecognition || browser.webkitSpeechRecognition
     if (!Speech) return onError('Voice input is unavailable. Please type or ask staff.')
     if (!window.confirm('Your browser may send audio to its speech provider. Avoid personal details. Continue?')) return
+    window.speechSynthesis?.cancel()
     const recognition = new Speech()
     mic.current = recognition
     recognition.lang = 'hi-IN'

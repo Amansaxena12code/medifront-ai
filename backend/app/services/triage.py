@@ -1,17 +1,9 @@
-"""Service for AI‑powered triage using Google Gemini.
-
-The function receives a symptom description, forwards it to Gemini's
-1.5‑flash model and parses the terse answer into a structured
-``TriageResponse``.
-"""
+"""Validate structured guidance from the configured Gemini model."""
 
 import json
 import os
-from typing import Literal
-from uuid import UUID
 
 import httpx
-from pydantic import BaseModel
 
 from app.schemas.triage import TriageRequest, TriageResponse
 
@@ -64,23 +56,7 @@ async def _call_gemini(request: TriageRequest) -> TriageResponse:
     except Exception as exc:
         raise RuntimeError(f"Unexpected Gemini response format: {exc}")
 
-    priority: Literal["emergency", "opd", "routine"] = "routine"
-    notes = content
-
-    try:
-        parsed = json.loads(content)
-        if isinstance(parsed, dict):
-            raw_priority = str(parsed.get("priority", "")).lower()
-            if raw_priority in ("emergency", "opd", "routine"):
-                priority = raw_priority  # type: ignore[assignment]
-            notes = parsed.get("notes") or content
-    except Exception:
-        lowered = content.lower()
-        if "emergency" in lowered:
-            priority = "emergency"
-        elif "opd" in lowered:
-            priority = "opd"
-        else:
-            priority = "routine"
-
-    return TriageResponse(priority=priority, suggested_doctor_id=None, notes=notes)
+    parsed = json.loads(content)
+    if not isinstance(parsed, dict) or parsed.get("priority") not in ("emergency", "opd", "routine"):
+        raise ValueError("No valid priority returned")
+    return TriageResponse(priority=parsed["priority"], notes=parsed.get("notes"))

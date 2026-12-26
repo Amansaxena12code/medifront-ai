@@ -16,8 +16,8 @@ Use two separate browser profiles for the demo. Sign in to the doctor account in
 
 1. Book an available doctor for today. The patient can check in once for each active booking using India time. Registration is skipped. Clinical waiting times still apply.
 2. For a walk-in, request a counter. The least busy of three demo counters receives the ticket. The load counts open walk-in tickets from the past 12 hours. Staff can redistribute unclaimed tickets if moving one reduces the imbalance.
-3. Enter a location and request urgent assistance. Staff should see the request above regular tokens. Acknowledge, send a confirmed destination and verify the patient can read or hear it. Close only after attendance. AI flags require an opt-in and a configured Gemini key. Direct requests do not.
-4. Use Hindi dictation only with permission. Some browsers send audio to a speech provider. Review the transcript before sending. The camera is separate and does not infer urgency from faces.
+3. Enter a location and request urgent assistance. Staff should see the request above regular tokens. Acknowledge, send a confirmed destination and verify the patient can read or hear it. Close only after attendance. Optional AI guidance requires consent and a configured Gemini key. A suggestion does not dispatch an alert. The patient sends the request with the red button.
+4. Use Hindi dictation only with permission. Some browsers send audio to a speech provider. Review the transcript before sending. In AI Receptionist or the patient kiosk, start the camera for a Hindi greeting when one face is present. Facial movement does not determine urgency. Speak Hindi can suggest the next control for help, OPD or a counter. Check the transcript before opting in to share it. Spoken directions require browser speech support and an active screen.
 
 ## Limits
 
