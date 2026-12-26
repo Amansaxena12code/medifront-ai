@@ -218,3 +218,35 @@ export function detectVisionImage(imageBase64: string): Promise<VisionImageRespo
     body: JSON.stringify({ image_base64: imageBase64 }),
   })
 }
+
+export type ArrivalKind = 'walkin' | 'opd' | 'help' | 'review'
+export type Ticket = {
+  id: number
+  kind: ArrivalKind
+  location: string
+  note: string
+  created_at: string
+  counter: string | null
+  room: string | null
+  acknowledged: boolean
+  mine: boolean
+  patient?: string
+}
+export type ReceptionBoard = {
+  staff_configured?: boolean
+  tickets: Ticket[]
+  bookings: {id: string; doctor: string | null; time: string}[]
+}
+export function receptionBoard() {
+  return request<ReceptionBoard>('/reception', {signal: AbortSignal.timeout(15000)})
+}
+export function arrive(kind: ArrivalKind, location: string, note = '', appointment_id?: string) {
+  return request<{id: number}>('/reception', {
+    method: 'POST', body: JSON.stringify({kind, location, note, appointment_id}), signal: AbortSignal.timeout(15000)
+  })
+}
+export function handleTicket(id: number, action: 'claim' | 'direct' | 'close' | 'rebalance', room?: string) {
+  return request<{id: number}>('/reception/' + id, {
+    method: 'PATCH', body: JSON.stringify({action, room}), signal: AbortSignal.timeout(15000)
+  })
+}

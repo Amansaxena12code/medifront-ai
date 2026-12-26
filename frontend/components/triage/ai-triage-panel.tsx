@@ -1,5 +1,6 @@
 'use client'
 
+import VoiceInput from '@/components/voice-input'
 import { useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
@@ -16,11 +17,12 @@ import {
   Stethoscope,
 } from 'lucide-react'
 
-import { FastApiError, postTriage, type TriageResponse } from '@/lib/api/fastapi'
+import { arrive, FastApiError, postTriage, type TriageResponse } from '@/lib/api/fastapi'
 
 type AiTriagePanelProps = {
   onNavigate?: (view: any) => void
   fullPage?: boolean
+  patient?: boolean
 }
 
 type TriageHistoryItem = {
@@ -31,12 +33,15 @@ type TriageHistoryItem = {
 }
 
 function getErrorMessage(error: unknown): string {
+  if (error instanceof FastApiError && error.message.includes('GEMINI_API_KEY')) return 'AI is not configured. Ask staff in person. Urgent help requests work separately.'
   if (error instanceof FastApiError) return error.message
   if (error instanceof Error) return error.message
   return 'Unable to process symptom triage. Please verify your connection or try again.'
 }
 
-export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriagePanelProps) {
+export default function AiTriagePanel({ patient, onNavigate, fullPage = false }: AiTriagePanelProps) {
+  const [notify, setNotify] = useState(false)
+  const [alertStatus, setAlertStatus] = useState('')
   const [symptoms, setSymptoms] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,12 +59,28 @@ export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriage
     const trimmed = symptoms.trim()
     if (!trimmed || isLoading) return
 
+    setAlertStatus('')
     setIsLoading(true)
     setError(null)
 
     try {
       const response = await postTriage(trimmed)
       setCurrentResult(response)
+      if (patient && response.priority === 'emergency') {
+        const warning = 'Tell nearby staff immediately. Do not wait for this app. '
+        setAlertStatus(warning)
+        if (notify) {
+          try {
+            const ticket = await arrive('review', 'Patient app - location not provided')
+            window.dispatchEvent(new Event('reception-update'))
+            setAlertStatus(warning + 'Staff review ticket #' + ticket.id + ' recorded. Check acknowledgement above.')
+          } catch {
+            setAlertStatus(warning + 'Staff notification could not be confirmed.')
+          }
+        } else {
+          setAlertStatus(warning + 'No notification sent. Use Request urgent help above.')
+        }
+      }
       const newItem: TriageHistoryItem = {
         id: Date.now().toString(),
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -76,6 +97,7 @@ export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriage
   }
 
   const handleReset = () => {
+    setAlertStatus('')
     setSymptoms('')
     setCurrentResult(null)
     setError(null)
@@ -119,7 +141,7 @@ export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriage
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span className="status-badge status-green">
-            <span className="live-dot" /> Gemini 1.5 Flash
+            Gemini
           </span>
           {currentResult && (
             <button
@@ -156,6 +178,7 @@ export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriage
         </span>
       </div>
 
+      {alertStatus && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-900">{alertStatus}</p>}
       {/* Active Triage Result Display */}
       {currentResult && (
         <div
@@ -251,10 +274,14 @@ export default function AiTriagePanel({ onNavigate, fullPage = false }: AiTriage
 
       {/* Symptom Input Form */}
       <form onSubmit={handleSubmit}>
+        {patient && <label className="mb-3 block text-sm">
+          <input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Notify the staff board if AI flags this as urgent. Your name will be visible to staff.
+        </label>}
         <div style={{ marginBottom: '10px' }}>
           <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#55697d', marginBottom: '6px' }}>
             Patient Symptoms & Chief Complaints:
           </label>
+          <VoiceInput onText={setSymptoms} onError={setError} />
           <textarea
             value={symptoms}
             onChange={(e) => setSymptoms(e.target.value)}
