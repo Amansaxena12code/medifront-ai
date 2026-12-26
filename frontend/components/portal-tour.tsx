@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowRight, Bell, CalendarDays, Compass, MapPin, MessagesSquare, Users, Video, ChartColumn, X, ClipboardCheck } from "lucide-react"
 import type { UserRole } from "@/lib/auth/server"
 import styles from "./portal-tour.module.css"
@@ -24,8 +24,8 @@ const tours: Record<UserRole, Stop[]> = {
   admin: [...staff, "Analytics"],
 }
 
-export default function PortalTour({role, userId, navigate}: {
-  role: UserRole; userId: string; navigate: (target: Stop) => void
+export default function PortalTour({role, userId, navigate, onOpenChange}: {
+  role: UserRole; userId: string; onOpenChange: (open: boolean) => void; navigate: (target: Stop) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [step, setStep] = useState(0)
@@ -36,43 +36,108 @@ export default function PortalTour({role, userId, navigate}: {
   const appointments = role !== "patient" && target === "Appointments"
   const last = step === route.length - 1
 
+  const [active, setActive] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const card = useRef<HTMLDivElement>(null)
+  const ring = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (new URLSearchParams(location.search).has("view")) return
     try {
       if (localStorage.getItem(key)) return
-      dialog.current?.showModal()
-      localStorage.setItem(key, "seen")
-    } catch { /* Manual replay still works without local storage. */ }
+      setActive(true)
+    } catch { /* Manual replay is available without storage. */ }
   }, [key])
 
+  useLayoutEffect(() => {
+    if (!active) return
+    const modal = dialog.current!
+    const root = document.documentElement
+    const previous = root.style.overflow
+    const scroll = window.scrollY
+    root.style.overflow = "hidden"
+    onOpenChange(true)
+    modal.showModal()
+    setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    try { localStorage.setItem(key, "seen") } catch {}
+    return () => {
+      modal.close()
+      root.style.overflow = previous
+      window.scrollTo({top: scroll, behavior: "instant"})
+      onOpenChange(false)
+    }
+  }, [active, key, onOpenChange])
+
+  useLayoutEffect(() => {
+    if (!active) return
+    const panel = card.current!
+    const focus = ring.current!
+    const modal = dialog.current!
+    function position() {
+      const item = document.querySelector<HTMLElement>('[data-tour="' + target + '"]')
+      if (!item) return
+      const sidebar = item.closest("aside")!
+      const stacked = modal.clientWidth <= 660
+      const before = item.getBoundingClientRect()
+      if (stacked || before.top < 50 || before.bottom > modal.clientHeight - 50) {
+        sidebar.scrollTop += before.top - (stacked ? 24 : modal.clientHeight / 2)
+      }
+      const rect = item.getBoundingClientRect()
+      Object.assign(focus.style, {
+        top: rect.top + "px", left: rect.left + "px",
+        width: rect.width + "px", height: rect.height + "px",
+      })
+      const center = rect.top + rect.height / 2
+      const top = stacked ? rect.bottom + 22 :
+        Math.max(10, Math.min(center - panel.offsetHeight / 2, modal.clientHeight - panel.offsetHeight - 10))
+      panel.style.top = top + "px"
+      panel.style.left = (stacked ? (modal.clientWidth - panel.offsetWidth) / 2 : rect.right + 24) + "px"
+      panel.style.setProperty("--pointer", (stacked ? 55 : center - top) + "px")
+      panel.style.maxHeight = (modal.clientHeight - top - 10) + "px"
+      panel.scrollTop = 0
+    }
+    const observer = new ResizeObserver(position)
+    observer.observe(modal)
+    observer.observe(panel)
+    const frame = requestAnimationFrame(position)
+    window.addEventListener("resize", position)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener("resize", position)
+    }
+  }, [active, target])
+
+  useEffect(() => {
+    if (!active || !playing || last) return
+    const timer = setTimeout(() => setStep(n => n + 1), 9000)
+    return () => clearTimeout(timer)
+  }, [active, playing, last, step])
+
   function close() {
-    dialog.current?.close()
+    setActive(false)
     setStep(0)
   }
 
   return <>
-    <button className={styles.trigger} title="Take a tour" aria-label="Take a tour" onClick={() => dialog.current?.showModal()}>
+    <button className={styles.trigger} title="Take a tour" aria-label="Take a tour" onClick={() => setActive(true)}>
       <Compass size={17}/> <span>Take a tour</span>
     </button>
-    <dialog className={styles.dialog} ref={dialog} aria-labelledby="tour-title" onCancel={close}
+    <dialog data-portal-tour className={styles.dialog} ref={dialog} aria-labelledby="tour-title" onCancel={close}
       onKeyDown={e => {
         if (e.key === "ArrowLeft") setStep(Math.max(0, step - 1))
         if (e.key === "ArrowRight" && !last) setStep(step + 1)
       }}>
-      <div className={styles.banner}>
-        <div className={styles.head}><span>{role} portal · Quick tour</span>
-          <button aria-label="Close tour" onClick={close}><X size={19}/></button>
+      <div ref={ring} className={styles.ring} aria-hidden="true" />
+      <div ref={card} className={styles.card}>
+        <div className={styles.head}>
+          <Icon size={19}/><span>{target}</span>
+          {!last && <button onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>}
+          <button aria-label="Close tour" onClick={close}><X size={18}/></button>
         </div>
-        <div className={styles.path} aria-hidden="true">
-          {route.map((name, index) => {
-            const Symbol = stops[name][0]
-            return <span key={name} data-current={index === step}><Symbol size={21}/></span>
-          })}
-        </div>
-      </div>
-      <div className={styles.content}>
+        <div className={styles.content}>
         <div aria-live="polite" aria-atomic="true">
-          <small>Step {step+1} of {route.length} · {target}</small>
+          <small>Step {step+1} of {route.length} · {role} tour</small>
           <h2 id="tour-title">{appointments ? "Review appointments" : title}</h2>
           <p>{appointments ? role === "doctor" ? "Review your assigned appointments and planned consultation times." : "Review bookings and update appointment status as patients arrive and complete their visits." : body}</p>
           <button className={styles.link} onClick={() => { close(); navigate(target) }}>
@@ -86,6 +151,7 @@ export default function PortalTour({role, userId, navigate}: {
             {last ? "Finish" : "Next"} <ArrowRight size={16}/>
           </button>
         </div>
+      </div>
       </div>
     </dialog>
   </>
