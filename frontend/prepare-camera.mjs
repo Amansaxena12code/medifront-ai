@@ -12,7 +12,26 @@ async function prepare() {
   for (const variant of ['internal', 'nosimd_internal']) {
     for (const ext of ['js', 'wasm']) {
       const file = 'vision_wasm_' + variant + '.' + ext
-      await copyFile(join(root, 'node_modules/@mediapipe/tasks-vision/wasm', file), join(dir, file))
+      const source = join(root, 'node_modules/@mediapipe/tasks-vision/wasm', file)
+      const target = join(dir, file)
+      if (ext === 'wasm') {
+        await copyFile(source, target)
+        continue
+      }
+      // Emscripten maps native stderr to console.error, including TFLite startup info.
+      // Only adjust this runtime's local logger. Keep all other diagnostics intact.
+      const js = await readFile(source, 'utf8')
+      const binding = 'var err=console.error.bind(console);'
+      if (js.split(binding).length !== 2) throw new Error('Unexpected MediaPipe logger in ' + file)
+      const logger = `var err=function(...args){
+        if(args.length===1 && typeof args[0]==='string' &&
+           args[0].trim()==='INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') {
+          console.info(...args);
+        } else {
+          console.error(...args);
+        }
+      };`
+      await writeFile(target, js.replace(binding, logger))
     }
   }
   const path = join(dir, 'face_landmarker.task')
