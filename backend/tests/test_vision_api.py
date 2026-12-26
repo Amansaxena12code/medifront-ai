@@ -36,6 +36,17 @@ class VisionApiTests(unittest.TestCase):
         response = self.client.get("/api/v1/vision/status")
         self.assertEqual(response.status_code, 401)
 
+    def test_patient_cannot_access_vision(self) -> None:
+        patient = _dummy_profile().model_copy(update={"role": UserRole.PATIENT})
+        app.dependency_overrides[get_current_profile] = lambda: patient
+        with patch("app.api.vision.camera_manager") as camera:
+            for method, path in [("GET", "status"), ("GET", "frame"), ("POST", "start"),
+                                 ("POST", "stop"), ("POST", "detect-image")]:
+                with self.subTest(path=path):
+                    response = self.client.request(method, f"/api/v1/vision/{path}", json={})
+                    self.assertEqual(response.status_code, 403)
+            self.assertFalse(camera.mock_calls)
+
     def test_start_camera_returns_503_when_unavailable(self) -> None:
         with patch(
             "app.api.vision.camera_manager.start",

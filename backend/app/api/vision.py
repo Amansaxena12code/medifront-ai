@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.dependencies import get_current_profile
+from app.api.dependencies import require_roles
+from app.schemas.auth import UserRole
 from app.schemas.vision import (
     VisionFrameResponse,
     VisionImageRequest,
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/api/v1/vision", tags=["vision"])
 
 @router.get("/status", response_model=VisionStatusResponse)
 async def get_vision_status(
-    _: object = Depends(get_current_profile),
+    _: object = Depends(require_roles(UserRole.RECEPTIONIST, UserRole.DOCTOR)),
 ) -> VisionStatusResponse:
     """Return whether the webcam is active and the latest person count."""
     return VisionStatusResponse(**camera_manager.status())
@@ -29,7 +30,7 @@ async def get_vision_status(
 @router.post("/start", response_model=VisionStatusResponse)
 async def start_vision_camera(
     camera_index: int = Query(default=0, ge=0, le=10),
-    _: object = Depends(get_current_profile),
+    _: object = Depends(require_roles(UserRole.RECEPTIONIST, UserRole.DOCTOR)),
 ) -> VisionStatusResponse:
     """Start OpenCV webcam capture and person detection."""
     try:
@@ -43,7 +44,7 @@ async def start_vision_camera(
 
 @router.post("/stop", response_model=VisionStatusResponse)
 async def stop_vision_camera(
-    _: object = Depends(get_current_profile),
+    _: object = Depends(require_roles(UserRole.RECEPTIONIST, UserRole.DOCTOR)),
 ) -> VisionStatusResponse:
     """Stop OpenCV webcam capture and release the camera device."""
     return VisionStatusResponse(**camera_manager.stop())
@@ -51,7 +52,7 @@ async def stop_vision_camera(
 
 @router.get("/frame", response_model=VisionFrameResponse)
 async def get_vision_frame(
-    _: object = Depends(get_current_profile),
+    _: object = Depends(require_roles(UserRole.RECEPTIONIST, UserRole.DOCTOR)),
 ) -> VisionFrameResponse:
     """Return the latest annotated JPEG frame and detection list."""
     return VisionFrameResponse(**camera_manager.latest_frame())
@@ -60,7 +61,7 @@ async def get_vision_frame(
 @router.post("/detect-image", response_model=VisionImageResponse)
 async def detect_persons_in_image(
     payload: VisionImageRequest,
-    _: object = Depends(get_current_profile),
+    _: object = Depends(require_roles(UserRole.RECEPTIONIST, UserRole.DOCTOR)),
 ) -> VisionImageResponse:
     """Run YOLOv8n person detection on a single uploaded image."""
     try:
@@ -74,5 +75,5 @@ async def detect_persons_in_image(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Vision detection failed: {exc}",
+            detail="Vision detection failed.",
         ) from exc
