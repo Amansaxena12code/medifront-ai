@@ -1,4 +1,5 @@
 import os
+from datetime import date, time, timedelta
 import unittest
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -12,8 +13,8 @@ from app.api.visits import Decision, decide, review, visits
 from app.db.session import get_engine
 from app.schemas.auth import UserRole
 from app.schemas.triage import TriageResponse
-from app.services.appointments import AppointmentConflict, update_appointment_status
-from app.schemas.appointments import AppointmentStatus
+from app.services.appointments import AppointmentConflict, create_appointment, update_appointment_status
+from app.schemas.appointments import AppointmentCreate, AppointmentStatus
 from tests.test_reception import profile
 
 
@@ -26,7 +27,7 @@ class VisitFlow(unittest.IsolatedAsyncioTestCase):
             for table in ("profiles", "appointments", "reception_tickets"):
                 await conn.execute(text(
                     f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL) ON COMMIT DROP"))
-            async with AsyncSession(conn, join_transaction_mode="create_savepoint") as db:
+            async with AsyncSession(conn, expire_on_commit=False, join_transaction_mode="create_savepoint") as db:
                 await self.exercise(db)
             await conn.rollback()
 
@@ -80,3 +81,12 @@ class VisitFlow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await board(patient, db))["tickets"], [])
         with self.assertRaises(HTTPException):
             await decide(visit, Decision(action="save"), doctor, db)
+
+        # New bookings and legacy records without gender must coexist.
+        self.assertIsNone(records[visit]["gender"])
+        booking = await create_appointment(db, patient.id, AppointmentCreate(
+            doctor_id=doctor.id, appointment_date=date.today()+timedelta(days=2),
+            appointment_time=time(10), gender="Non-binary"))
+        for viewer in (patient, doctor):
+            saved = {v["id"]: v for v in await visits(viewer, db)}
+            self.assertEqual(saved[booking.id]["gender"], "Non-binary")

@@ -433,7 +433,19 @@ export default function AppointmentManagement({ role }: AppointmentManagementPro
             <input type="number" min="0" max="125" value={age} onChange={event=>setAge(event.target.value)}/>
           </label>
           <label>Gender (optional)
-            <input maxLength={40} value={gender} onChange={event=>setGender(event.target.value)}/>
+            <select
+              name="gender"
+              value={gender}
+              onChange={event => setGender(event.target.value)}
+              className="h-10 w-full rounded-lg border border-[#dbe6ed] bg-white px-2.5 text-[#102a43]"
+            >
+              <option value="">Select gender</option>
+              <option>Female</option>
+              <option>Male</option>
+              <option>Non-binary</option>
+              <option>Other</option>
+              <option>Prefer not to say</option>
+            </select>
           </label>
           <label className="appointment-reason">
             <span>Reason <em>(optional)</em></span>
