@@ -45,6 +45,21 @@ type ViewKey = "Dashboard" | "Patient Check-In" | "AI Receptionist" | "Appointme
 
 type IconType = typeof LayoutDashboard
 
+const roleDetails = {
+  patient: { title: "Patient", description: "Check in, book an appointment or request help.", color: "#086653", background: "#ddf7ef" },
+  doctor: { title: "Doctor", description: "Review urgent requests, send directions and manage appointments.", color: "#184fa0", background: "#e6efff" },
+  receptionist: { title: "Receptionist", description: "Manage arrivals, balance counters and guide patients.", color: "#884500", background: "#fff0d9" },
+  admin: { title: "Admin", description: "Monitor reception activity, queues and staff alerts.", color: "#64359c", background: "#f0e7ff" },
+}
+
+function visibleTo(role: UserRole | undefined, view: ViewKey) {
+  if (role === "patient" || !role) {
+    return !["Vision Monitor", "Patients", "Analytics", "Queue Management"].includes(view)
+  }
+  if (view === "Analytics") return role === "admin"
+  return true
+}
+
 const navGroups: { label: string; items: { label: ViewKey; icon: IconType }[] }[] = [
   { label: "Operations", items: [
     { label: "Dashboard", icon: LayoutDashboard },
@@ -155,8 +170,13 @@ function DashboardView({ onNavigate, role }: { onNavigate: (view: ViewKey) => vo
   ]
 
   return <>
-    <PageHeader title="Hospital Front Desk Dashboard" action={<button className="button button-primary" onClick={() => onNavigate("Patient Check-In")}><ShieldCheck size={16} /> Start check-in</button>} />
-    <p className="page-subtitle">Real-time overview of patient reception, appointments, queues and alerts.</p>
+    <PageHeader title={role ? roleDetails[role].title + " Dashboard" : "Dashboard"} action={
+      <button className="button button-primary" onClick={() => onNavigate(role === "patient" ? "Patient Check-In" : "Alerts")}>
+        <ShieldCheck size={16} /> {role === "patient" ? "Start check-in" : "Review alerts"}
+      </button>
+    } />
+    <p className="page-subtitle">{role && roleDetails[role].description}</p>
+    {role !== "patient" && <>
     <div style={{ marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", background: "#f0f7fb", border: "1px solid #d4e8f3", color: "#326284", fontSize: "11px", display: "flex", alignItems: "center", gap: "8px" }}><Zap size={14} /><span><strong>Hospital Environment Notice:</strong> Sensor queues and AI vision metrics below display simulated clinic activity. Database appointments and role authorization are fully connected to Neon PostgreSQL.</span></div>
     {statsError && (
       <div style={{ marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", background: "#fff5f5", border: "1px solid #ffd4d4", color: "#c83b46", fontSize: "11px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -166,8 +186,9 @@ function DashboardView({ onNavigate, role }: { onNavigate: (view: ViewKey) => vo
     )}
     <div className="kpi-grid">{kpis.map((kpi) => { const Icon = kpi.icon; return <div className="kpi-card" key={kpi.label}><div className={`kpi-icon ${kpi.tone}`}><Icon size={18} /></div><div className="kpi-label">{kpi.label}</div><div className="kpi-value">{kpi.value}</div><div className="kpi-meta"><span className={`kpi-change ${kpi.tone}`}>{kpi.change}</span><span>{kpi.note}</span></div></div> })}</div>
     <div className="content-grid two-col"><section className="panel queue-panel"><div className="panel-heading"><div><h2>Live patient queue</h2><p>Updated just now · 5 departments active</p></div><button className="button button-ghost" onClick={() => onNavigate("Queue Management")}>Manage queue <ArrowRight size={15} /></button></div><div className="queue-list">{queues.map((queue) => <div className="queue-row" key={queue.department}><div className="department-mark">{queue.department.slice(0, 1)}</div><div className="queue-main"><div className="queue-title"><strong>{queue.department}</strong><StatusBadge tone={queue.status === "Priority" ? "red" : queue.status === "Busy" ? "amber" : "green"}>{queue.status}</StatusBadge></div><span>{queue.doctor}</span><div className="queue-progress"><span style={{ width: `${queue.progress}%` }} /></div></div><div className="queue-stat"><strong>{queue.waiting}</strong><span>waiting</span></div><div className="queue-stat hide-mobile"><strong>{queue.token}</strong><span>current token</span></div><div className="queue-stat eta"><strong>{queue.eta}</strong><span>estimated wait</span></div><button className="icon-button" aria-label={`More options for ${queue.department}`} onClick={() => onNavigate("Queue Management")}><MoreHorizontal size={17} /></button></div>)}</div></section>
-      <AiTriagePanel patient={role === "patient"} onNavigate={onNavigate} />
+      <AiTriagePanel patient={false} onNavigate={onNavigate} />
     </div>
+    </>}
     <AppointmentManagement role={role} />
   </>
 }
@@ -186,7 +207,7 @@ function KioskView({ onNavigate, role }: { role?: UserRole; onNavigate: (view: V
     ["Talk to AI Assistant", MessageCircle, "AI Receptionist"],
 
   ]
-  return <div className="kiosk-shell"><div className="kiosk-top"><div className="brand-mark large"><Hospital size={22} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>Patient self-service kiosk</small></div><div className="kiosk-tools"><button className="button button-outline" onClick={() => onNavigate("Settings")}><Languages size={16} /> English <ChevronDown size={14} /></button><button className="icon-button" aria-label="Close kiosk" onClick={() => onNavigate("Dashboard")}><X size={18} /></button></div></div><div className="kiosk-content"><div className="kiosk-welcome"><p className="eyebrow">MediCare City Hospital</p><h1>Welcome to MediFront AI</h1><p>How can we help you today?</p></div>{role === "patient" && <Reception role={role} />}<div className="kiosk-actions">{actions.map(([label, Icon, target]) => <button key={label} className="kiosk-action" onClick={() => onNavigate(target)}><Icon size={30} /><span>{label}</span><ArrowRight size={18} /></button>)}</div><div className="kiosk-footer"><span><AccessibilityIcon /> Accessibility options</span><span><ShieldCheck size={15} /> Your information is private and secure</span></div></div></div>
+  return <div className="kiosk-shell"><div className="kiosk-top"><div className="brand-mark large"><Hospital size={22} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>{role ? roleDetails[role].title : "Guest"} · Kiosk</small></div><div className="kiosk-tools"><button className="button button-outline" onClick={() => onNavigate("Settings")}><Languages size={16} /> English <ChevronDown size={14} /></button><button className="icon-button" aria-label="Close kiosk" onClick={() => onNavigate("Dashboard")}><X size={18} /></button></div></div><div className="kiosk-content"><div className="kiosk-welcome"><p className="eyebrow">MediCare City Hospital</p><h1>Welcome to MediFront AI</h1><p>How can we help you today?</p></div>{role === "patient" && <Reception role={role} />}<div className="kiosk-actions">{actions.map(([label, Icon, target]) => <button key={label} className="kiosk-action" onClick={() => onNavigate(target)}><Icon size={30} /><span>{label}</span><ArrowRight size={18} /></button>)}</div><div className="kiosk-footer"><span><AccessibilityIcon /> Accessibility options</span><span><ShieldCheck size={15} /> Your information is private and secure</span></div></div></div>
 }
 
 function AccessibilityIcon() { return <span className="accessibility-icon">A</span> }
@@ -207,7 +228,8 @@ export default function MediFrontDashboard({
   const [theme, setTheme] = useState<"light" | "dark">("light")
 
   const displayName = profile?.full_name || (userEmail ? userEmail.split("@")[0] : "MediFront User")
-  const roleTitle = role ? role.charAt(0).toUpperCase() + role.slice(1) : "Staff"
+  const details = role ? roleDetails[role] : null
+  const roleTitle = details?.title ?? "Account"
   const initials = profile?.full_name
     ? profile.full_name
         .split(" ")
@@ -224,7 +246,7 @@ export default function MediFrontDashboard({
       kiosk: "Kiosk", checkin: "Patient Check-In", appointments: "Appointments",
       queue: "Queue Management", alerts: "Alerts", triage: "AI Receptionist", vision: "Vision Monitor",
     }
-    if (view && Object.hasOwn(links, view) && (view !== "vision" || role !== "patient")) {
+    if (view && Object.hasOwn(links, view) && visibleTo(role, links[view])) {
       setActiveView(links[view])
     }
     const savedTheme = window.localStorage.getItem("medifront-theme")
@@ -234,11 +256,15 @@ export default function MediFrontDashboard({
     document.documentElement.dataset.theme = theme
     window.localStorage.setItem("medifront-theme", theme)
   }, [theme])
-  const nav = (view: ViewKey) => { setActiveView(view); setMobileNav(false) }
+  const nav = (view: ViewKey) => { if (visibleTo(role, view)) setActiveView(view); setMobileNav(false) }
   const isKiosk = activeView === "Kiosk"
-  const filteredNav = useMemo(() => navGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.label.toLowerCase().includes(search.toLowerCase())) })).filter((group) => group.items.length), [search])
+  const filteredNav = useMemo(() => navGroups.map((group) => ({ ...group, items: group.items.filter((item) => visibleTo(role, item.label) && item.label.toLowerCase().includes(search.toLowerCase())) })).filter((group) => group.items.length), [search, role])
   if (isKiosk) return <KioskView onNavigate={nav} role={role} />
-  return <div className="app-shell"><aside className={`sidebar ${mobileNav ? "open" : ""}`}><div className="brand"><div className="brand-mark"><Hospital size={19} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>Hospital operations</small></div><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div><div className="sidebar-search"><Search size={15} /><input placeholder="Search menu" value={search} onChange={(e) => setSearch(e.target.value)} /></div><nav>{filteredNav.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.items.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${activeView === label ? "active" : ""}`} onClick={() => nav(label)}><Icon size={17} /><span>{label}</span>{label === "Alerts" && <span className="nav-count">3</span>}</button>)}</div>)}<div className="nav-group"><p>System</p><button className={`nav-item ${activeView === "Settings" ? "active" : ""}`} onClick={() => nav("Settings")}><Settings size={17} /><span>Settings</span></button><button className="nav-item" onClick={() => nav("Kiosk")}><LayoutDashboard size={17} /><span>Open kiosk mode</span></button></div></nav><div className="sidebar-bottom"><div className="system-status"><span className="live-dot" /><div><strong>Systems operational</strong><span>All services healthy</span></div></div><div className="profile"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div></div></div></aside><div className={`sidebar-overlay ${mobileNav ? "show" : ""}`} onClick={() => setMobileNav(false)} /><main className="main"><header className="topbar"><div className="topbar-left"><button className="menu-button icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="crumb"><span>MediCare City Hospital</span><ArrowRight size={13} /><strong>{activeView}</strong></div></div><div className="topbar-actions"><div className="global-search"><Search size={16} /><input placeholder="Filter menu..." value={search} onChange={(e) => setSearch(e.target.value)} /></div><button className="language-button" onClick={() => nav("Settings")}><Languages size={16} /> EN <ChevronDown size={13} /></button><button className="icon-button notification" aria-label="Notifications" onClick={() => nav("Alerts")}><Bell size={18} /><span>3</span></button><div className="profile-menu"><button className="top-profile" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}><div className="avatar small">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div><ChevronDown size={15} /></button>{profileMenuOpen && <div className="profile-popover" role="menu"><div className="profile-menu-label">Signed in as {roleTitle}</div>{userEmail && <div style={{ padding: "0 9px 6px", fontSize: "10px", color: "#8b9aaa", wordBreak: "break-all" }}>{userEmail}</div>}<button className="profile-menu-item" role="menuitem" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />} {theme === "light" ? "Dark mode" : "Light mode"}</button><div className="profile-menu-divider" /><LogoutButton /></div>}</div></div></header><div className="main-content">
+  return <div className="app-shell"><aside className={`sidebar ${mobileNav ? "open" : ""}`}><div className="brand"><div className="brand-mark"><Hospital size={19} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>{roleTitle} portal</small></div><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div><div className="sidebar-search"><Search size={15} /><input placeholder="Search menu" value={search} onChange={(e) => setSearch(e.target.value)} /></div><nav>{filteredNav.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.items.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${activeView === label ? "active" : ""}`} onClick={() => nav(label)}><Icon size={17} /><span>{label}</span></button>)}</div>)}<div className="nav-group"><p>System</p><button className={`nav-item ${activeView === "Settings" ? "active" : ""}`} onClick={() => nav("Settings")}><Settings size={17} /><span>Settings</span></button><button className="nav-item" onClick={() => nav("Kiosk")}><LayoutDashboard size={17} /><span>Open kiosk mode</span></button></div></nav><div className="sidebar-bottom"><div className="system-status"><span className="live-dot" /><div><strong>Systems operational</strong><span>All services healthy</span></div></div><div className="profile"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div></div></div></aside><div className={`sidebar-overlay ${mobileNav ? "show" : ""}`} onClick={() => setMobileNav(false)} /><main className="main"><header className="topbar"><div className="topbar-left"><button className="menu-button icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="crumb"><a href="/account" aria-label={"My account, " + roleTitle} style={{background: details?.background, color: details?.color, borderRadius: 20, padding: "6px 12px", fontSize: 13, fontWeight: 700}}>{roleTitle}</a><ArrowRight size={13} /><span>{activeView}</span></div></div><div className="topbar-actions"><div className="global-search"><Search size={16} /><input placeholder="Filter menu..." value={search} onChange={(e) => setSearch(e.target.value)} /></div><button className="language-button" onClick={() => nav("Settings")}><Languages size={16} /> EN <ChevronDown size={13} /></button><button className="icon-button notification" aria-label="Notifications" onClick={() => nav("Alerts")}><Bell size={18} /></button><div className="profile-menu"><button className="top-profile" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}><div className="avatar small">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div><ChevronDown size={15} /></button>{profileMenuOpen && <div className="profile-popover" role="menu"><div className="profile-menu-label">Signed in as {roleTitle}</div>{userEmail && <div style={{ padding: "0 9px 6px", fontSize: "10px", color: "#8b9aaa", wordBreak: "break-all" }}>{userEmail}</div>}<button className="profile-menu-item" role="menuitem" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />} {theme === "light" ? "Dark mode" : "Light mode"}</button><a href="/account" className="profile-menu-item" role="menuitem">My account &amp; role</a><div className="profile-menu-divider" /><LogoutButton /></div>}</div></div></header><div className="main-content">
+  {activeView === "Dashboard" && <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div><strong className="text-lg">{roleTitle} portal</strong><p className="text-sm">Signed in as {displayName}</p></div>
+    <a href="/account" className="button button-outline">My account &amp; role</a>
+  </div>}
   {role && (role !== "patient" || ["Dashboard", "Patient Check-In", "Queue Management", "Alerts", "AI Receptionist", "Appointments"].includes(activeView)) && (
     <Reception key={role} role={role} />
   )}
