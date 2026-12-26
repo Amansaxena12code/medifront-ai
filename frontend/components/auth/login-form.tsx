@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 
 import { AuthError, AuthField, AuthSubmit } from './auth-field'
 
-export function LoginForm() {
+export function LoginForm({ staff = false }: { staff?: boolean }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -38,7 +38,7 @@ export function LoginForm() {
       }
 
       setMessage('Signed in. Opening your dashboard...')
-      window.location.replace('/?signedIn=1')
+      window.location.replace(staff ? window.location.pathname + '?signedIn=1' : '/?signedIn=1')
     } catch {
       setError('Could not reach the sign-in service. Check your connection and try again.')
       setLoading(false)
