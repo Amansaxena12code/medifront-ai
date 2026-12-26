@@ -73,6 +73,9 @@ async function sendWithToken(
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Bearer ${accessToken}`)
   headers.set('Accept', 'application/json')
+  // Scope API requests to this tab. FastAPI independently verifies the grant.
+  const portal = window.location.pathname.match(/^\/(doctor|receptionist|admin|patient)\/dashboard\/?$/)
+  if (portal) headers.set('X-MediFront-Role', portal[1])
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }

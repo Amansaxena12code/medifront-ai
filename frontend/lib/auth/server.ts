@@ -11,6 +11,7 @@ export type Profile = {
   full_name: string | null
   phone: string | null
   role: UserRole
+  staff_roles?: UserRole[] | null
 }
 
 export const getCurrentUser = cache(async (): Promise<User | null> => {
@@ -74,11 +75,11 @@ export async function requireRole(role: UserRole): Promise<{ user: User; profile
   const user = await requireUser()
   const profile = await getCurrentProfile()
 
-  if (!profile || (profile.role !== role && profile.role !== 'admin')) {
+  if (!profile || (profile.role !== role && !profile.staff_roles?.includes(role))) {
     redirect('/unauthorized')
   }
 
-  return { user, profile }
+  return { user, profile: { ...profile, role } }
 }
 
 export async function requireAnyRole(roles: UserRole[]): Promise<{ user: User; profile: Profile }> {

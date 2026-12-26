@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -86,6 +86,7 @@ def _metadata_string(auth_user: dict[str, object], key: str) -> str | None:
 async def get_current_profile(
     user: Annotated[AuthenticatedUser, Depends(get_authenticated_user)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    active_role: Annotated[UserRole | None, Header(alias="X-MediFront-Role")] = None,
 ) -> Profile:
     """Load the caller's Neon profile, creating only a default patient if absent."""
     try:
@@ -111,6 +112,10 @@ async def get_current_profile(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="The profile does not belong to the authenticated user.",
         )
+    if active_role is not None and active_role != profile.role:
+        if active_role not in (profile.staff_roles or []):
+            raise HTTPException(status_code=403, detail="This role is not assigned to your account.")
+        return profile.model_copy(update={"role": active_role})
     return profile
 
 

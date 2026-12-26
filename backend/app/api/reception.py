@@ -71,7 +71,7 @@ async def board(user: User, db: DB):
         """), {"uid": user.id})
         bookings = result.mappings().all()
     available = await db.scalar(text(
-        "SELECT EXISTS(SELECT 1 FROM profiles WHERE role IN ('admin','doctor','receptionist'))"
+        "SELECT EXISTS(SELECT 1 FROM profiles WHERE role IN ('admin','doctor','receptionist') OR cardinality(staff_roles)>0)"
     )) if patient else True
     return {"staff_configured": available, "tickets": [dict(r) for r in rows.mappings()], "bookings": [dict(b) for b in bookings]}
 

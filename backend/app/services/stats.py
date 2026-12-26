@@ -20,7 +20,7 @@ async def get_stats(session: AsyncSession) -> StatsResponse:
     execution.
     """
     patient_cnt_stmt = select(func.count(ProfileModel.id)).where(ProfileModel.role == "patient")
-    doctor_cnt_stmt = select(func.count(ProfileModel.id)).where(ProfileModel.role == "doctor")
+    doctor_cnt_stmt = select(func.count(ProfileModel.id)).where((ProfileModel.role == "doctor") | ProfileModel.staff_roles.any("doctor"))
     appointment_cnt_stmt = select(func.count(AppointmentModel.id))
 
     patient_cnt = await session.scalar(patient_cnt_stmt) or 0

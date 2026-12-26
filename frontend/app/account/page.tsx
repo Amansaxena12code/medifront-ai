@@ -11,7 +11,10 @@ export default async function Account() {
       <p>Email: {user.email}</p>
       <p>Email confirmation: {user.email_confirmed_at ? 'Confirmed' : 'Pending'}</p>
       <p>Profile ID: {user.id}</p>
-      <p>Role: {profile?.role}</p>
+      <p>Default role: {profile?.role}</p>
+      {!!profile?.staff_roles?.length && <nav aria-label="Staff dashboards" className="flex flex-wrap gap-3">
+        {profile.staff_roles.map(role => <Link key={role} href={`/${role}/dashboard`} className="button button-outline capitalize">{role}</Link>)}
+      </nav>}
       <Link className="button button-primary" href="/">Open dashboard</Link>
       <LogoutButton />
     </section>

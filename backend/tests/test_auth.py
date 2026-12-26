@@ -198,6 +198,24 @@ class RoleAuthorizationTests(unittest.IsolatedAsyncioTestCase):
             role=role,
         )
 
+    async def test_portal_grants_are_request_scoped(self):
+        profile = self.make_profile(UserRole.PATIENT)
+        profile.staff_roles = [UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ADMIN]
+        user = AuthenticatedUser(user_id=profile.id)
+        with patch("app.api.dependencies.get_or_create_profile", return_value=profile):
+            for role in profile.staff_roles:
+                active = await get_current_profile(user, AsyncMock(), role)
+                self.assertEqual(active.role, role)
+            self.assertEqual((await get_current_profile(user, AsyncMock())).role, UserRole.PATIENT)
+
+    async def test_unassigned_portal_rejected(self):
+        profile = self.make_profile(UserRole.PATIENT)
+        user = AuthenticatedUser(user_id=profile.id)
+        with patch("app.api.dependencies.get_or_create_profile", return_value=profile):
+            with self.assertRaises(HTTPException) as denied:
+                await get_current_profile(user, AsyncMock(), UserRole.ADMIN)
+            self.assertEqual(denied.exception.status_code, 403)
+
     async def test_each_supported_role_can_be_required(self) -> None:
         for role in UserRole:
             with self.subTest(role=role.value):

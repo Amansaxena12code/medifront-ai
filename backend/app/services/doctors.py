@@ -22,7 +22,7 @@ async def list_doctors(session: AsyncSession) -> list[DoctorResponse]:
     try:
         query = (
             select(ProfileModel)
-            .where(ProfileModel.role == UserRole.DOCTOR.value)
+            .where((ProfileModel.role == UserRole.DOCTOR.value) | ProfileModel.staff_roles.any("doctor"))
             .order_by(ProfileModel.full_name.nulls_last(), ProfileModel.id)
         )
         rows = (await session.scalars(query)).all()

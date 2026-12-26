@@ -17,13 +17,13 @@ export default async function StaffLogin({ params, searchParams }: {
     { role: 'doctor', name: 'Doctor', path: process.env.STAFF_DOCTOR_PATH },
     { role: 'receptionist', name: 'Receptionist', path: process.env.STAFF_RECEPTIONIST_PATH },
     { role: 'admin', name: 'Admin', path: process.env.STAFF_ADMIN_PATH },
-  ]
+  ] as const
   const match = portals.find(entry => entry.path && entry.path === portal)
   if (!match) notFound()
 
   const user = await getCurrentUser()
   const profile = user ? await getCurrentProfile() : null
-  if (profile?.role === match.role) redirect('/' + match.role + '/dashboard')
+  if (profile?.role === match.role || profile?.staff_roles?.includes(match.role)) redirect('/' + match.role + '/dashboard')
   const attempted = (await searchParams).signedIn === '1'
 
   return (

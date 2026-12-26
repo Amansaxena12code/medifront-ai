@@ -130,7 +130,10 @@ async def _validate_booking_profiles(
     roles = {profile.id: profile.role for profile in profiles}
     if roles.get(patient_id) != UserRole.PATIENT.value:
         raise InvalidPatient
-    if roles.get(doctor_id) != UserRole.DOCTOR.value:
+    if roles.get(doctor_id) != UserRole.DOCTOR.value and not any(
+        profile.id == doctor_id and "doctor" in (getattr(profile, "staff_roles", None) or [])
+        for profile in profiles
+    ):
         raise InvalidDoctor
 
 

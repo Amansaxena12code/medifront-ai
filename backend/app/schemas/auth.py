@@ -32,6 +32,7 @@ class Profile(BaseModel):
     full_name: str | None
     phone: str | None
     role: UserRole
+    staff_roles: list[UserRole] | None = None
 
 
 class AuthMeResponse(BaseModel):
