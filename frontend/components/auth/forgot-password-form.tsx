@@ -24,7 +24,7 @@ export function ForgotPasswordForm() {
     setLoading(false)
   }
 
-  return <form className="space-y-5" onSubmit={handleSubmit}>
+  return <form className="space-y-5" method="post" onSubmit={handleSubmit}>
     {error && <AuthError message={error} />}
     {message && <p role="status" className="rounded-lg border border-[#c9ebe5] bg-[#effaf8] px-3 py-2.5 text-sm text-[#137b5b]">{message}</p>}
     <AuthField label="Email address" name="email" type="email" placeholder="you@example.com" autoComplete="email" />

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { createClient } from '@/lib/supabase/client'
 
@@ -10,28 +10,43 @@ import { AuthError, AuthField, AuthSubmit } from './auth-field'
 export function LoginForm() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('error')
+    if (reason === 'session') setError('Your session could not be verified. Allow cookies and sign in again on this same site.')
+    if (reason === 'auth_callback_failed') setError('The email link is invalid or expired. Request a new link.')
+  }, [])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     setLoading(true)
     const formData = new FormData(event.currentTarget)
-    const supabase = createClient()
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: String(formData.get('email')).trim(),
-      password: String(formData.get('password')),
-    })
+    setMessage('Checking your email and password...')
+    try {
+      const supabase = createClient()
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: String(formData.get('email')).trim(),
+        password: String(formData.get('password')),
+      })
 
-    if (signInError) {
-      setError(signInError.message === 'Invalid login credentials' ? 'The email or password is incorrect.' : signInError.message)
+      if (signInError) {
+        setError(signInError.code === 'invalid_credentials' || signInError.message === 'Invalid login credentials' ? 'The email or password is incorrect.' : signInError.message)
+        setLoading(false)
+        return
+      }
+
+      setMessage('Signed in. Opening your dashboard...')
+      window.location.replace('/?signedIn=1')
+    } catch {
+      setError('Could not reach the sign-in service. Check your connection and try again.')
       setLoading(false)
-      return
     }
-
-    window.location.assign('/')
   }
 
-  return <form className="space-y-5" onSubmit={handleSubmit}>
+  return <form className="space-y-5" method="post" onSubmit={handleSubmit}>
+    {loading && <p role="status" className="text-sm text-blue-800">{message}</p>}
     {error && <AuthError message={error} />}
     <AuthField label="Email address" name="email" type="email" placeholder="you@example.com" autoComplete="email" />
     <div>

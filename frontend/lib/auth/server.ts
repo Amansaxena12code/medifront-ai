@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js'
+import { cache } from 'react'
 import { redirect } from 'next/navigation'
 
 import { createClient } from '@/lib/supabase/server'
@@ -12,7 +13,7 @@ export type Profile = {
   role: UserRole
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const supabase = await createClient()
   const { data, error } = await supabase.auth.getUser()
 
@@ -21,7 +22,7 @@ export async function getCurrentUser(): Promise<User | null> {
   }
 
   return data.user
-}
+})
 
 export async function getCurrentProfile(): Promise<Profile | null> {
   const user = await getCurrentUser()
@@ -29,7 +30,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
 
   const supabase = await createClient()
 
-  // Primary: Retrieve profile from Neon PostgreSQL through FastAPI's verified auth/me
+  // Only accept a verified profile for the signed-in identity.
   try {
     const { data: sessionData } = await supabase.auth.getSession()
     const token = sessionData.session?.access_token
@@ -47,37 +48,20 @@ export async function getCurrentProfile(): Promise<Profile | null> {
           Accept: 'application/json',
         },
         cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
       })
 
       if (response.ok) {
         const payload = (await response.json()) as { profile?: Profile }
-        if (payload?.profile?.role) {
+        if (payload?.profile?.id === user.id && ['patient', 'doctor', 'receptionist', 'admin'].includes(payload.profile.role)) {
           return payload.profile
         }
       }
     }
   } catch {
-    // If FastAPI cannot be reached, continue to safe fallback
+    // Offer a retry without exposing backend errors or guessing a role.
   }
-
-  // Secondary fallback: query existing profile record directly
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, phone, role')
-    .eq('id', user.id)
-    .maybeSingle()
-
-  if (!error && data) {
-    return data as Profile
-  }
-
-  // Safe default: return patient role for authenticated user
-  return {
-    id: user.id,
-    full_name: (user.user_metadata?.full_name as string) || null,
-    phone: (user.user_metadata?.phone as string) || null,
-    role: 'patient',
-  }
+  redirect('/profile-unavailable')
 }
 
 export async function requireUser(): Promise<User> {

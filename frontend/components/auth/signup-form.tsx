@@ -21,33 +21,42 @@ export function SignupForm() {
     if (password.length < 8) { setError('Your password must be at least 8 characters.'); return }
     if (password !== confirmation) { setError('The passwords do not match.'); return }
     setLoading(true)
-    const supabase = createClient()
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: String(formData.get('email')).trim(),
-      password,
-      options: {
-        data: {
-          full_name: String(formData.get('full_name')).trim(),
-          phone: String(formData.get('phone')).trim(),
+    setMessage('Creating your account...')
+    try {
+      const supabase = createClient()
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: String(formData.get('email')).trim(),
+        password,
+        options: {
+          data: {
+            full_name: String(formData.get('full_name')).trim(),
+            phone: String(formData.get('phone')).trim(),
+          },
         },
-      },
-    })
+      })
 
-    if (signUpError) {
-      setError(signUpError.message.toLowerCase().includes('already') ? 'An account with this email may already exist. Try signing in.' : signUpError.message)
+      if (signUpError) {
+        setMessage('')
+        setError(signUpError.message.toLowerCase().includes('already') ? 'An account with this email may already exist. Try signing in.' : signUpError.message)
+        setLoading(false)
+        return
+      }
+
+      if (data.session) {
+        setMessage('Account created. Opening your dashboard...')
+        window.location.replace('/?signedIn=1')
+        return
+      }
+      setMessage('Check your email to confirm your account, then return to sign in.')
       setLoading(false)
-      return
+    } catch {
+      setMessage('')
+      setError('Registration could not be completed. Check your connection and try signing in before registering again.')
+      setLoading(false)
     }
-
-    if (data.session) {
-      window.location.assign('/')
-      return
-    }
-    setMessage('Check your email to confirm your account, then return to sign in.')
-    setLoading(false)
   }
 
-  return <form className="space-y-4" method="post" onSubmit={handleSubmit} noValidate>
+  return <form className="space-y-4" method="post" onSubmit={handleSubmit}>
     {error && <AuthError message={error} />}
     {message && <p role="status" className="rounded-lg border border-[#c9ebe5] bg-[#effaf8] px-3 py-2.5 text-sm text-[#137b5b]">{message}</p>}
     <AuthField label="Full name" name="full_name" placeholder="Your full name" autoComplete="name" />

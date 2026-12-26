@@ -1,3 +1,7 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+
 export function AuthField({
   label,
   name,
@@ -26,5 +30,10 @@ export function AuthError({ message }: { message: string }) {
 }
 
 export function AuthSubmit({ children, loading }: { children: React.ReactNode; loading: boolean }) {
-  return <button className="flex h-11 w-full items-center justify-center rounded-lg bg-[#2878d7] px-4 text-sm font-bold text-white transition hover:bg-[#1f68bf] disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={loading}>{loading ? 'Please wait...' : children}</button>
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  return <>
+    {!ready && <p role="status" className="mb-3 text-sm text-slate-700">Loading the secure form. If this takes too long, enable JavaScript and refresh.</p>}
+    <button className="flex h-11 w-full items-center justify-center rounded-lg bg-[#2878d7] px-4 text-sm font-bold text-white transition hover:bg-[#1f68bf] disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={!ready || loading}>{loading ? 'Please wait...' : children}</button>
+  </>
 }
