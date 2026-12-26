@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.live import changed
+from app.vision.zones import adjust
 from app.api.dependencies import get_current_profile, require_roles
 from app.db.session import get_db_session
 from app.schemas.auth import Profile, UserRole
@@ -108,13 +110,15 @@ async def arrive(body: Arrival, user: User, db: DB):
                 note=CASE WHEN :note='' THEN note ELSE :note END WHERE id=:id"""),
                 {**params, "id": prior.id})
         await db.commit()
+        changed()
         return {"id": prior.id}
     if body.kind == "walkin":
-        params["counter"] = least_busy(await counter_loads(db))
+        params["counter"] = least_busy(adjust(await counter_loads(db)))
     ticket = await db.scalar(text("""INSERT INTO reception_tickets
         (patient_id,kind,appointment_id,counter,location,note)
         VALUES (:uid,:kind,:appointment_id,:counter,:location,:note) RETURNING id"""), params)
     await db.commit()
+    changed()
     return {"id": ticket}
 
 
@@ -130,13 +134,14 @@ async def update(ticket_id: int, body: Update, user: Staff, db: DB):
             AND created_at >= now()-interval '12 hours' FOR UPDATE"""), {"id": ticket_id})
         if not current:
             raise HTTPException(409, "Only unclaimed walk-ins can move.")
-        loads = await counter_loads(db)
+        loads = adjust(await counter_loads(db))
         target = least_busy(loads)
         if loads.get(current, 0) - loads.get(target, 0) < 2:
             raise HTTPException(409, "This transfer would not improve the balance.")
         await db.execute(text("UPDATE reception_tickets SET counter=:target WHERE id=:id"),
                          {"target": target, "id": ticket_id})
         await db.commit()
+        changed()
         return {"id": ticket_id}
     change = {
         "claim": "claimed_by=:uid",
@@ -150,4 +155,5 @@ async def update(ticket_id: int, body: Update, user: Staff, db: DB):
     if not row:
         raise HTTPException(409, "Ticket changed or belongs to another staff member. Refresh the board.")
     await db.commit()
+    changed()
     return {"id": row}

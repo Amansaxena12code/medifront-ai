@@ -14,6 +14,13 @@ if __name__ == "__main__":
          if (root / folder / executable).is_file()),
         sys.executable,
     )
+    from launch_local import listening
+    search = None
+    if not listening(8010):
+        search = subprocess.Popen(
+            [str(python), "-m", "uvicorn", "main:app", "--port", "8010"],
+            cwd=root.parent / "ai-service",
+        )
     try:
         sys.exit(subprocess.call(
             [str(python), "-m", "uvicorn", "app.main:app", "--reload", *sys.argv[1:]],
@@ -21,3 +28,7 @@ if __name__ == "__main__":
         ))
     except KeyboardInterrupt:
         pass
+    finally:
+        if search and search.poll() is None:
+            search.terminate()
+            search.wait()

@@ -13,7 +13,7 @@ export class FastApiError extends Error {
   }
 }
 
-function getFastApiBaseUrl(): string {
+export function getFastApiBaseUrl(): string {
   const configuredUrl = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL?.trim()
   if (!configuredUrl) {
     throw new FastApiError(
@@ -98,7 +98,7 @@ async function sendWithToken(
   return response
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const supabase = createClient()
   const { data, error } = await supabase.auth.getSession()
   if (error) {

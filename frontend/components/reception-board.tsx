@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { watchBoard } from "@/lib/api/watch-board"
 import GuidedReception from './guided-reception'
 import VoiceInput from './voice-input'
 import { BellRing, Volume2 } from 'lucide-react'
@@ -40,9 +41,11 @@ export default function Reception({role, camera = false}: {role: UserRole; camer
       await refresh()
       if (!stopped) timer = setTimeout(tick, 6000)
     }
+    const disconnect = watchBoard(refresh)
     void tick()
     window.addEventListener('reception-update', refresh)
     return () => {
+      disconnect()
       stopped = true
       clearTimeout(timer)
       window.removeEventListener('reception-update', refresh)

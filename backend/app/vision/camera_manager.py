@@ -10,6 +10,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from app.vision import zones
 from app.vision.person_detector import annotate_frame, detect_persons
 
 
@@ -108,6 +109,7 @@ class CameraManager:
         thread_to_join: threading.Thread | None = None
         with self._lock:
             self._running = False
+            zones.reset()
             thread_to_join = self._thread
             self._thread = None
 
@@ -152,6 +154,7 @@ class CameraManager:
             if not ok or frame_bgr is None:
                 with self._lock:
                     self._last_error = "Lost connection to webcam while reading frame."
+                    zones.reset()
                     self._running = False
                     if self._cap is not None:
                         self._cap.release()
@@ -164,6 +167,9 @@ class CameraManager:
                 annotated = annotate_frame(frame_bgr, detections)
                 encoded = f"data:image/jpeg;base64,{_encode_jpeg_base64(annotated)}"
                 with self._lock:
+                    if not self._running or self._cap is not cap:
+                        break
+                    zones.observe(detections, frame_bgr.shape[1])
                     self._latest_detections = detections
                     self._latest_frame_base64 = encoded
                     self._last_error = None

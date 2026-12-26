@@ -39,6 +39,9 @@ def main():
     if not listening(3000):
         subprocess.run([node, "prepare-camera.mjs"], cwd=ROOT / "frontend", check=True)
     servers = [
+        (8010, "ai-service", [sys.executable, "-m", "uvicorn", "main:app",
+                               "--host", HOST, "--port", "8010"],
+         f"http://{HOST}:8010/health", b"medifront-search"),
         (8000, "backend", [sys.executable, "-m", "uvicorn", "app.main:app",
                            "--host", HOST, "--port", "8000"],
          f"http://{HOST}:8000/openapi.json", b"/api/v1/vision/status"),
